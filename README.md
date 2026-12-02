@@ -2,10 +2,9 @@
 
 # 🎬 Demo Video Creator
 
-**An interactive, cross-IDE Agent Skill for turning any CLI or Web repository into a reproducible `.webm` demo video.**
+**Turn any CLI or web repository into a reproducible demo video for Antigravity, Claude Code, Windsurf, Cursor, and other Agent Skills-compatible IDEs.**
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](./LICENSE)
-[![Works With: Antigravity | Claude Code | Windsurf | Cursor](https://img.shields.io/badge/IDEs-Antigravity%20%7C%20Claude%20Code%20%7C%20Windsurf%20%7C%20Cursor-emerald.svg)](#cross-ide-installation)
 [![Powered by Playwright](https://img.shields.io/badge/Recorder-Playwright-45ba4b.svg)](https://playwright.dev/)
 
 *Created with the help of **[aimiddleware.io](https://aimiddleware.io)** and **Gemini 4 Hydrogen**.*
@@ -14,40 +13,36 @@
 
 ---
 
-## ✨ Features
+## What it does
 
-- **🔍 Universal Repository Scanner (`scripts/scan_repo.py`)**
-  Detects **Python** (`FastAPI`, `Flask`, `Django`, `Streamlit`, `Gradio`, `Typer`/`Click`), **Node/Web** (`Vite`, `Next.js`, `Astro`, `Playwright`), **Go** (`go.mod`, `cmd/*`), **Rust** (`Cargo.toml`, `Tauri`), **JVM** (`pom.xml`, `build.gradle`), **OpenAPI** specs, **Electron** apps, and **monorepo sub-apps**, auto-drafting `browser_steps_draft`.
-- **🔒 Secret Redaction, Interactive Stdin & Progress Bars (`scripts/capture_cli_logs.py`)**
-  Feeds per-scene `"stdin"` prompts & `"env"` vars, collapses `\r` progress-bar frames cleanly, and automatically masks Bearer tokens, API keys (`sk-`, `hf_`, `AKIA`), and database passwords with `***REDACTED***`.
-- **🔌 REST / OpenAPI Smoke Demo Generator (`scripts/api_smoke_scenes.py`)**
-  Turns any `openapi.json` into `curl` terminal scenes + Swagger `/docs` browser steps for backend-only repos.
-- **📊 Slide Deck Upload & Rendering (`scripts/prepare_slides.py` & `assets/slide_player.html`)**
-  Upload `.pptx`, `.pdf`, `.md`, or slide images (no LibreOffice needed) and interleave them as `--slide-placement intro|outro|only` in your demo video.
-- **📱 Multi-Screen & Aspect Ratio Presets (`--screen` / `--viewport`)**
-  Generate videos tailored for any screen: `desktop-hd` (`1920×1080`), `desktop-compact` (`1280×800`), `square` (`1080×1080`), `mobile-portrait` (`720×1280`), or custom `WIDTHxHEIGHT`.
-- **🎥 6 Recording Modes + Captions & Chapters (`scripts/record_demo.mjs`)**
-  Supports `--mode terminal`, `--mode browser`, `--mode both`, `--mode slides`, `--mode spec`, and `--mode electron`, plus floating `--captions`, `.chapters.vtt` / `.chapters.txt`, and `--export-mp4` / `--export-gif`.
-- **🧪 Live DOM Analysis, Permissions & Error Reporting (`scripts/analyze_dom.mjs` & `--dom-report`)**
-  Inspects live inputs, selects, buttons, and routes before recording, grants browser permissions automatically (`--permissions`, fake media streams, auto-accepted dialogs), flags ambiguous flows for user confirmation, supports `fill`/`select`/`check`/`press`/`waitForText` form interactions, and logs any `console.error`, `pageerror`, HTTP `>=400`, selector, or overflow issues into `.dom_report.json` + `.dom_report.md`.
-- **🏷️ Bottom-Right `aimiddleware.io/tools` Watermark & Parallel Skill Agents**
-  Overlays `aimiddleware.io/tools` in the bottom-right corner of every generated video (`--watermark-text` to customize, `--no-watermark` to disable) and orchestrates parallel sub-agents across the bundled skills in `./skills/`.
-- **⚙️ GitHub Actions Automation (`templates/update-demo.yml`)**
-  Drop-in CI workflow to auto-refresh demo videos and `.vtt` chapters on push.
-- **🧩 Cross-IDE Ready**
-  Follows the open Agent Skills standard (`SKILL.md`) so it runs seamlessly in **Antigravity**, **Claude Code**, **Windsurf**, **Cursor**, and any other skill-capable IDE.
+- **Finds demo scenes automatically** — scans repositories for supported CLI, web, API, and Electron applications.
+- **Records real terminal activity** — captures commands, output, prompts, and progress bars while redacting secrets.
+- **Records browser interactions** — uses Playwright to demonstrate live web applications.
+- **Supports multiple formats** — create terminal, browser, combined, slide, API spec, or Electron demos.
+- **Adds the finishing touches** — captions, chapters, MP4 export, custom viewports, watermarks, and screenshots.
+- **Works in your IDE** — installs as an open-standard Agent Skill in four popular IDEs.
+- **Automates refreshes** — includes a GitHub Actions workflow for regenerating demos on push.
+
+The implementation is split into focused tools:
+
+- [`scan_repo.py`](./scripts/scan_repo.py) — detects the project and suggested scenes
+- [`capture_cli_logs.py`](./scripts/capture_cli_logs.py) — captures and redacts terminal output
+- [`record_demo.mjs`](./scripts/record_demo.mjs) — records terminal and browser demos
+- [`analyze_dom.mjs`](./scripts/analyze_dom.mjs) — checks live pages and browser interactions
+- [`api_smoke_scenes.py`](./scripts/api_smoke_scenes.py) — creates demos from OpenAPI specifications
+- [`prepare_slides.py`](./scripts/prepare_slides.py) — prepares PowerPoint, PDF, Markdown, and image slides
 
 ---
 
-## 🚀 Cross-IDE Installation
+## Cross-IDE Installation
 
 ### Windows (PowerShell)
+
 ```powershell
 git clone <repo-url> demo-video-creator
 cd demo-video-creator
 npm install
 .\install.ps1
-```
 
 ### macOS / Linux (Bash)
 ```bash
