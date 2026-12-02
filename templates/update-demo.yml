@@ -1,0 +1,37 @@
+name: Refresh Demo Video
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "README.md"
+      - "demo/scenes.json"
+  workflow_dispatch:
+
+jobs:
+  record-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright
+        run: |
+          npm install playwright
+          npx playwright install chromium
+      - name: Capture CLI logs & record demo video
+        run: |
+          python scripts/capture_cli_logs.py --scenes ./demo/scenes.json --cwd . --output ./demo-out/scenes_recorded.json
+          node scripts/record_demo.mjs --mode terminal --scenes ./demo-out/scenes_recorded.json --captions --scroll-pause-ms 3000 --out-video ./public/recordings/demo.webm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-video-artifacts
+          path: |
+            public/recordings/demo.webm
+            public/recordings/demo.chapters.vtt
+            public/recordings/demo.chapters.txt

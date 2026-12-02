@@ -1,0 +1,124 @@
+<div align="center">
+
+# 🎬 Demo Video Creator
+
+**An interactive, cross-IDE Agent Skill for turning any CLI or Web repository into a reproducible `.webm` demo video.**
+
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](./LICENSE)
+[![Works With: Antigravity | Claude Code | Windsurf | Cursor](https://img.shields.io/badge/IDEs-Antigravity%20%7C%20Claude%20Code%20%7C%20Windsurf%20%7C%20Cursor-emerald.svg)](#cross-ide-installation)
+[![Powered by Playwright](https://img.shields.io/badge/Recorder-Playwright-45ba4b.svg)](https://playwright.dev/)
+
+*Created with the help of **[aimiddleware.io](https://aimiddleware.io)** and **Gemini 4 Hydrogen**.*
+
+</div>
+
+---
+
+## ✨ Features
+
+- **🔍 Universal Repository Scanner (`scripts/scan_repo.py`)**
+  Detects **Python** (`FastAPI`, `Flask`, `Django`, `Streamlit`, `Gradio`, `Typer`/`Click`), **Node/Web** (`Vite`, `Next.js`, `Astro`, `Playwright`), **Go** (`go.mod`, `cmd/*`), **Rust** (`Cargo.toml`, `Tauri`), **JVM** (`pom.xml`, `build.gradle`), **OpenAPI** specs, **Electron** apps, and **monorepo sub-apps**, auto-drafting `browser_steps_draft`.
+- **🔒 Secret Redaction, Interactive Stdin & Progress Bars (`scripts/capture_cli_logs.py`)**
+  Feeds per-scene `"stdin"` prompts & `"env"` vars, collapses `\r` progress-bar frames cleanly, and automatically masks Bearer tokens, API keys (`sk-`, `hf_`, `AKIA`), and database passwords with `***REDACTED***`.
+- **🔌 REST / OpenAPI Smoke Demo Generator (`scripts/api_smoke_scenes.py`)**
+  Turns any `openapi.json` into `curl` terminal scenes + Swagger `/docs` browser steps for backend-only repos.
+- **📊 Slide Deck Upload & Rendering (`scripts/prepare_slides.py` & `assets/slide_player.html`)**
+  Upload `.pptx`, `.pdf`, `.md`, or slide images (no LibreOffice needed) and interleave them as `--slide-placement intro|outro|only` in your demo video.
+- **📱 Multi-Screen & Aspect Ratio Presets (`--screen` / `--viewport`)**
+  Generate videos tailored for any screen: `desktop-hd` (`1920×1080`), `desktop-compact` (`1280×800`), `square` (`1080×1080`), `mobile-portrait` (`720×1280`), or custom `WIDTHxHEIGHT`.
+- **🎥 6 Recording Modes + Captions & Chapters (`scripts/record_demo.mjs`)**
+  Supports `--mode terminal`, `--mode browser`, `--mode both`, `--mode slides`, `--mode spec`, and `--mode electron`, plus floating `--captions`, `.chapters.vtt` / `.chapters.txt`, and `--export-mp4` / `--export-gif`.
+- **⚙️ GitHub Actions Automation (`templates/update-demo.yml`)**
+  Drop-in CI workflow to auto-refresh demo videos and `.vtt` chapters on push.
+- **🧩 Cross-IDE Ready**
+  Follows the open Agent Skills standard (`SKILL.md`) so it runs seamlessly in **Antigravity**, **Claude Code**, **Windsurf**, **Cursor**, and any other skill-capable IDE.
+
+---
+
+## 🚀 Cross-IDE Installation
+
+### Windows (PowerShell)
+```powershell
+git clone <repo-url> demo-video-creator
+cd demo-video-creator
+npm install
+.\install.ps1
+```
+
+### macOS / Linux (Bash)
+```bash
+git clone <repo-url> demo-video-creator
+cd demo-video-creator
+npm install
+./install.sh
+```
+
+`install.ps1` / `install.sh` installs or symlinks `demo-video-creator` into:
+- `~/.agents/skills/demo-video-creator` (**Antigravity**)
+- `~/.claude/skills/demo-video-creator` (**Claude Code**)
+- `~/.codeium/windsurf/skills/demo-video-creator` (**Windsurf**)
+- `~/.cursor/skills/demo-video-creator` (**Cursor**)
+
+---
+
+## 🛠️ Usage
+
+```bash
+# 1. Scan a local directory or GitHub repository URL
+python scripts/scan_repo.py --target https://github.com/your-org/your-app --output ./out/scan_report.json
+
+# 2. Capture authentic CLI logs for confirmed scenes
+python scripts/capture_cli_logs.py --scenes ./out/scenes.json --cwd /path/to/app --output ./out/scenes_recorded.json
+
+# 3. Record scrolling terminal demo video (3s pause before each scroll)
+node scripts/record_demo.mjs --mode terminal --scenes ./out/scenes_recorded.json --scroll-pause-ms 3000 --out-video ./out/demo.webm --screenshots-dir ./out/screenshots
+
+# 4. Record live web browser demo video
+node scripts/record_demo.mjs --mode browser --url http://localhost:5173 --steps ./out/browser_steps.json --scroll-pause-ms 3000 --out-video ./out/web-demo.webm
+```
+
+---
+
+## 🎥 Demos of [aimiddleware.io](https://aimiddleware.io)
+
+Included in [`demos/aimiddleware-io/`](./demos/aimiddleware-io/) is a complete 15-scene terminal recording generated with this workflow:
+- **Full 15-Scene Terminal Demo Video**: [`demos/aimiddleware-io/aimiddleware-cli-demo.webm`](./demos/aimiddleware-io/aimiddleware-cli-demo.webm)
+- **Scene Manifest**: [`demos/aimiddleware-io/scenes.json`](./demos/aimiddleware-io/scenes.json)
+- **Highlights**:
+  - Hardware-Tier Onboarding & Multi-Option Ontology LLM Setup
+  - Large-Model Cloud Sizing, Terraform/CloudFormation/IAM Role & Doubleword Template Generation ([`cli-cloud-templates.png`](./demos/aimiddleware-io/cli-cloud-templates.png))
+  - Odoo CRM MCP → Retail/E-Commerce TrustGraph Ontology ([`cli-odoo-ontology.png`](./demos/aimiddleware-io/cli-odoo-ontology.png))
+  - Scanned PDF & `.eml` Invoice Receipt Identification ([`cli-odoo-receipts.png`](./demos/aimiddleware-io/cli-odoo-receipts.png))
+
+| Cloud Sizing & IAM Templates | Odoo CRM Ontology | Receipt PDF & Email ID |
+| :---: | :---: | :---: |
+| ![Cloud Templates](./demos/aimiddleware-io/cli-cloud-templates.png) | ![Odoo Ontology](./demos/aimiddleware-io/cli-odoo-ontology.png) | ![Receipt ID](./demos/aimiddleware-io/cli-odoo-receipts.png) |
+
+---
+
+## 📂 Repository Structure
+
+```text
+demo-video-creator/
+├── SKILL.md                  # Cross-IDE Agent Skill specification & interactive workflow
+├── README.md                 # Documentation & aimiddleware.io demos
+├── LICENSE                   # GNU AGPL-3.0
+├── package.json              # Playwright dependency & npm scripts
+├── install.ps1 / install.sh  # Cross-IDE skill installers
+├── assets/
+│   └── terminal_player.html  # Scrollable 1280x800 terminal application renderer
+├── scripts/
+│   ├── scan_repo.py          # Local & GitHub repo scanner
+│   ├── capture_cli_logs.py   # Real CLI stdout/timing capturer
+│   └── record_demo.mjs       # Generalized terminal & browser Playwright recorder
+├── demos/aimiddleware-io/    # Recorded aimiddleware.io demo video, scenes & screenshots
+├── docs/decisions/           # Architecture Decision Records (ADR-001)
+└── tasks/                    # Implementation plan & task breakdown
+```
+
+---
+
+## 🙏 Credits & License
+
+- **Credits**: Created with the help of **[aimiddleware.io](https://aimiddleware.io)** and **Gemini 4 Hydrogen**.
+- **License**: [GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE).

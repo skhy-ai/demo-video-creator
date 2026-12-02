@@ -1,0 +1,14 @@
+{
+  "name": "demo-video-creator",
+  "version": "1.1.0",
+  "description": "Cross-IDE Agent Skill for creating CLI terminal, Web browser, and hybrid demo videos via Playwright.",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "record": "node scripts/record_demo.mjs",
+    "test": "pytest tests/test_demo_video_creator.py"
+  },
+  "dependencies": {
+    "playwright": "^1.50.0"
+  }
+}

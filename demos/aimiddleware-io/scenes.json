@@ -1,0 +1,170 @@
+{
+  "capturedAt": "2026-12-02T14:16:40Z",
+  "scenes": [
+    {
+      "id": "onboarding-sizing",
+      "category": "setup-security",
+      "title": "Onboarding & Tier Sizing",
+      "command": "aimiddleware onboard && aimiddleware tier-detect",
+      "summary": "Detects local CPU/RAM/GPU tier on first launch, recommends machine-sized local models and runtime engines, and suggests per-modality models.",
+      "screenshot": "/screenshots/cli-onboarding-sizing.png",
+      "durationMs": 1219,
+      "exitCode": 0,
+      "output": "=======================================================\n  AI MIDDLEWARE - ONBOARDING & CREDENTIALS WIZARD\n  (Enter 'b' at any menu prompt to go back / skip)\n=======================================================\n[HARDWARE TIER] Tier 0B \u2014 CPU-Only Productivity Laptop / Mini PC (No dGPU, 24GB RAM)\n  Why:              Detected CPU-only host (23.7 GB RAM, no dGPU); 1.58-bit ternary / 3B-active MoE & OpenVINO recommended.\n  Primary Engine:   llama.cpp (Vulkan iGPU + CPU) / BitNet.cpp / Ollama / OpenVINO\n  Tier Bundle:      --bundle tier0-cpu\n  Comparable Cloud: Claude Haiku 5.5 / Gemini 3.5 Flash-Lite / GPT-6 Luna\n  Recommended Chat: Qwen/Qwen3.6-35B-A3B\n\n# Suggested Models for Machine Size (`aimiddleware tier-detect`):\n{\n  \"tier_id\": \"Tier 0B\",\n  \"specs\": {\n    \"ram_total_gb\": 23.7,\n    \"has_gpu\": false,\n    \"device\": \"cpu\"\n  },\n  \"est_speed\": \"10\u201318 tok/s (MoE 3B active & Ternary)\",\n  \"top_local_models\": {\n    \"chat\": \"Qwen/Qwen3.6-35B-A3B\",\n    \"coding\": \"Qwen/Qwen3.6-35B-A3B\",\n    \"vision\": \"ultralytics/yolo26s\",\n    \"acoustic\": \"ced-small\",\n    \"stt\": \"Systran/faster-whisper-small\",\n    \"tts\": \"hexgrad/Kokoro-82M\"\n  }\n}\n\n[Step 4/4] TrustGraph Ontology Generation LLM\n  Configure LLM(s) for ontology generation? [Y/n]: y\n  Selected priority chain: [1] Qwen/Qwen2.5-1.5B-Instruct (local_hf) -> [2] doubleword/deepseek-r1 (external)"
+    },
+    {
+      "id": "model-search-fit",
+      "category": "setup-security",
+      "title": "Model Search & Fit",
+      "command": "aimiddleware models search Qwen2.5-Coder-1.5B --limit 2 && aimiddleware models check-compute Qwen/Qwen2.5-Coder-1.5B-Instruct",
+      "summary": "Searches local + Hugging Face catalogs with weight sizing and verifies RAM/VRAM feasibility against your host before pulling weights.",
+      "screenshot": "/screenshots/cli-model-search-fit.png",
+      "durationMs": 3515,
+      "exitCode": 0,
+      "output": "# Search Matches (`aimiddleware models search Qwen2.5-Coder-1.5B`):\n{\n  \"models\": [\n    {\n      \"id\": \"Qwen/Qwen2.5-Coder-1.5B-Instruct\",\n      \"source\": \"provider_catalog\",\n      \"size_gb\": null,\n      \"downloads\": 0\n    },\n    {\n      \"id\": \"Qwen/Qwen2.5-Coder-1.5B\",\n      \"source\": \"huggingface_hub\",\n      \"size_gb\": 2.88,\n      \"downloads\": 393138\n    }\n  ]\n}\n\n# Compute Feasibility (`aimiddleware models check-compute Qwen/Qwen2.5-Coder-1.5B-Instruct`):\n{\n  \"status\": \"feasible\",\n  \"model_size_gb\": 2.88,\n  \"estimated_req_gb\": 3.46,\n  \"recommended_device\": \"cpu\",\n  \"recommended_runtime\": \"cpu\",\n  \"ram_total_gb\": 23.7,\n  \"ram_available_gb\": 5.85\n}"
+    },
+    {
+      "id": "cloud-templates-iam",
+      "category": "setup-security",
+      "title": "Cloud Sizing & Templates",
+      "command": "aimiddleware cloud deploy --model meta-llama/Meta-Llama-3-70B-Instruct --provider aws --generate-templates",
+      "summary": "When a model exceeds local hardware, recommends external GPU sizes and generates complete CloudFormation, Terraform, IAM roles, and Doubleword configs.",
+      "screenshot": "/screenshots/cli-cloud-templates.png",
+      "durationMs": 2055,
+      "exitCode": 0,
+      "output": "[PREFLIGHT] Model 'meta-llama/Meta-Llama-3-70B-Instruct' local_feasible=False\n  Required: 80 GB VRAM | 16 CPU | 120 GB RAM\n\n[RECOMMENDED EXTERNAL PLATFORMS & EQUIPMENT SIZES]\n  [1] MODAL | modal-gpu-serverless | Modal Serverless Multi-Modal Container (T4 / L4 / A100) | $0.000/hr\n  [2] AWS | aws-bedrock-serverless | AWS Bedrock Serverless Inference | $0.000/hr\n  [3] GCP | gcp-vertex-serverless | Google Vertex AI Serverless Prediction | $0.000/hr\n  [4] AZURE | azure-ai-serverless | Azure AI Studio Pay-as-you-go Serverless | $0.000/hr\n  [5] DOUBLEWORD | doubleword-serverless | Doubleword Managed Serverless Inference | $0.000/hr\n\n[ORCHESTRATION] Generated complete AWS CloudFormation, Terraform HCL & IAM Roles + Doubleword Config:\n--- Terraform HCL (IAM Role + S3 + GPU Node) ---\n# ==============================================================================\n# AI Middleware - AWS Terraform Module with Dedicated Storage & IAM\n# Model: meta-llama/Meta-Llama-3-70B-Instruct\n# ==============================================================================\nterraform {\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \"~> 5.0\"\n    }\n  }\n}\n\nprovider \"aws\" {\n  region = \"us-east-1\"\n}\n\n# 1. Dedicated Storage Bucket (AES256 Encrypted & Private)\nresource \"aws_s3_bucket\" \"vidur_storage\" {\n  bucket_prefix = \"vidur-storage-\"\n  force_destroy = false\n}\n\nresource \"aws_s3_bucket_server_side_encryption_configuration\" \"vidur_storage\" {\n  bucket = aws_s3_bucket.vidur_storage.id\n  rule {\n    apply_server_side_encryption_by_default {\n      sse_algorithm = \"AES256\"\n    }\n  }\n}\n\nresource \"aws_s3_bucket_public_access_block\" \"vidur_storage\" {\n  bucket                  = aws_s3_bucket.vidur_storage.id\n  block_public_acls       = true\n  block_public_policy     = true\n  ignore_public_acls      = true\n  restrict_public_buckets = true\n}\n\n# 2. Self-Contained Node IAM Role with Full Storage R/W/Delete Lifecycle\nresource \"aws_iam_role\" \"vidur_node_role\" {\n  name = \"vidur-node-role-${formatdate(\"YYYYMMDDhhmmss\", timestamp())}\"\n  assume_role_policy = jsonencode({\n    Version = \"2012-10-17\"\n    Statement = [{\n      Action = \"sts:AssumeRole\"\n      Effect = \"Allow\"\n\n--- CloudFormation YAML (VidurGPUInstanceProfile + Storage) ---\nAWSTemplateFormatVersion: '2010-09-09'\nDescription: 'AI Middleware - GPU Cluster Node & Dedicated Storage for meta-llama/Meta-Llama-3-70B-Instruct (SPOT)'\n\nParameters:\n  InstanceType:\n    Type: String\n    Default: 'p4de.24xlarge'\n    Description: GPU EC2 SKU (e.g. g5.2xlarge, p4d.24xlarge)\n  OperatorCidr:\n    Type: String\n    Default: '0.0.0.0/0'\n    Description: Inbound CIDR IP range permitted for direct public access\n  IdleTimeoutMinutes:\n    Type: Number\n    Default: 30\n    Description: Idle inactivity timeout before automatic poweroff\n\nResources:\n  # 1. Dedicated Cloud Storage Bucket (AES256 Encrypted & Private)\n  VidurStorageBucket:\n    Type: AWS::S3::Bucket\n    Properties:\n      BucketName: !Sub 'vidur-storage-${AWS::AccountId}-${AWS::Region}-${AWS::StackName}'\n      BucketEncryption:\n        ServerSideEncryptionConfiguration:\n          - ServerSideEncryptionByDefault:\n              SSEAlgorithm: AES256\n      PublicAccessBlockConfiguration:\n\n--- Doubleword Serverless Config ---\n{\n  \"provider\": \"doubleword\",\n  \"mode\": \"managed_serverless_api\",\n  \"base_url\": \"https://api.doubleword.ai/v1\",\n  \"model_id\": \"meta-llama/Meta-Llama-3-70B-Instruct\",\n  \"env\": {\n    \"DOUBLEWORD_API_KEY\": \"${DOUBLEWORD_API_KEY}\",\n    \"DOUBLEWORD_BASE_URL\": \"https://api.doubleword.ai/v1\"\n  },\n  \"openai_compatible\": true\n}"
+    },
+    {
+      "id": "model-download",
+      "category": "setup-security",
+      "title": "Download & Auto-Route",
+      "command": "aimiddleware models download karpathy/tinyllamas",
+      "summary": "Downloads verified Hugging Face model weights through Vidur (:8000) under network policy controls and auto-routes local tasks on completion.",
+      "screenshot": "/screenshots/cli-model-download.png",
+      "durationMs": 3282,
+      "exitCode": 0,
+      "output": "[*] Download initiated for karpathy/tinyllamas via Vidur :8000\n  [#######################-]  99.0% | 1272.3/1272.3 MB | 132670.14 MB/s | ETA 0s\n  [########################] 100.0% | 1272.3/1272.3 MB | 132670.14 MB/s | ETA 0s\n[SUCCESS] Download completed for karpathy/tinyllamas.\n[AUTO-ROUTE] Routed pre-configured tasks -> karpathy/tinyllamas: Text Generation, Chat, Text Summarization"
+    },
+    {
+      "id": "command-center",
+      "category": "setup-security",
+      "title": "Command Center",
+      "command": "aimiddleware",
+      "summary": "Unified terminal command center with 14 workflows: PATH install, hardware advisor, model hosting, chat, recipes, Quantum Vault, MCP Gateway, and air-gap firewall.",
+      "screenshot": "/screenshots/cli-command-center.png",
+      "durationMs": 516,
+      "exitCode": 0,
+      "output": "=======================================================\n  AI MIDDLEWARE - INTERACTIVE COMMAND CENTER\n  \ud83d\udcb0 Cumulative Saved: $48.45 USD | Cloud Hrs Saved: 56.0h | Tokens: 24,051,000\n=======================================================\n  [1] Install CLI to System PATH\n  [2] Onboarding & Hardware-Tier Wizard (Setup / Reconfigure)\n  [3] System Status, FreeToken Memory & Microservices Health\n  [4] Search, Download & Host Models (Provider + HF + Auto-Route)\n  [5] Interactive Chat (Active Models / Load Downloaded)\n  [6] Run an Orchestration Recipe (Model-Aligned)\n  [7] Create a New Recipe (Generator based on generic_e2e)\n  [8] Manage Tasks, Routing & Pipeline DAG (1:1 / 1:N)\n  [9] List & Replay Auto-Saved Projects\n  [10] Quantum Vault & Local Key Details\n  [11] Run a CLI Subcommand (or '--help')\n  [12] Stop / Restart Background Daemons\n  [13] MCP Server Gateway & Agentic Skills\n  [14] Network Connectivity & OS Firewall Settings (Air-Gap Control)\n  [0] Exit\n-------------------------------------------------------\nSelect option [0-14]: Goodbye."
+    },
+    {
+      "id": "status",
+      "category": "setup-security",
+      "title": "Telemetry & Health",
+      "command": "aimiddleware status",
+      "summary": "Live CPU/RAM/FreeToken dynamic VRAM pool metrics, microservice health (:8000\u2013:8003), configured providers, and Post-Quantum Vault status.",
+      "screenshot": "/screenshots/cli-status.png",
+      "durationMs": 1140,
+      "exitCode": 0,
+      "output": "=======================================================\n  AI MIDDLEWARE COMMAND CENTER - SYSTEM TELEMETRY\n=======================================================\n  CPU Load:            100.0% (8 cores)\n  System RAM:          17.93 / 23.7 GB (75.7%)\n  Dynamic VRAM Pool:   0.03 / 6.16 GB (0.5%)\n  VRAM Allocation:     26% of physical RAM [Shared Host RAM]\n  FreeToken Total Mem: 11.93 GB (VRAM 6.16 GB + Available RAM 5.77 GB)\n  Hardware Device:     cpu [Integrated / CPU]\n-------------------------------------------------------\n  MICROSERVICES TOPOLOGY & HEALTH\n-------------------------------------------------------\n  :8000  \ud83d\udfe2 [ONLINE]   Vidur AI Execution Gateway                 (105.7 ms)\n  :8001  \ud83d\udfe2 [ONLINE]   DataS Telemetry & Streaming Engine         (48.0 ms)\n  :8002  \ud83d\udfe2 [ONLINE]   DataC Acquisition & Hygiene Engine         (48.3 ms)\n  :8003  \ud83d\udfe2 [ONLINE]   aimiddleware Orchestrator Control Plane    (34.7 ms)\n-------------------------------------------------------\n  CONFIGURED KEYS, CLOUD & QUANTUM VAULT\n-------------------------------------------------------\n  \ud83d\udfe2 [CONFIGURED] db_postgresql      (primary_db)\n  \ud83d\udfe2 [CONFIGURED] anthropic          (anthropic_onboard)\n  \ud83d\udfe2 [CONFIGURED] aws                (aws_recipe)\n  \ud83d\udfe2 [CONFIGURED] hf_s3              (babuskhy)\n  \ud83d\udfe2 [CONFIGURED] gemini             (gemini-default)\n  \ud83d\udfe2 [CONFIGURED] hf_local           (hf-default)\n  \ud83d\udfe2 [CONFIGURED] doubleword         (doubleword-default)\n  \ud83d\udfe2 [UNLOCKED]     Quantum Vault (ML-KEM-768-Hybrid-SHA3 + X25519 + AES-256-GCM)\n======================================================="
+    },
+    {
+      "id": "quantum-vault",
+      "category": "setup-security",
+      "title": "Quantum Vault",
+      "command": "aimiddleware vault status && aimiddleware vault inspect",
+      "summary": "Hybrid Post-Quantum ML-KEM-768 + X25519 + AES-256-GCM credential vault keeping API/cloud tokens encrypted at rest and masked on inspection.",
+      "screenshot": "/screenshots/cli-quantum-vault.png",
+      "durationMs": 1016,
+      "exitCode": 0,
+      "output": "{\n  \"vault_file\": \"~/ai-middleware\\\\.ai_middleware.pqc.vault\",\n  \"sealed\": false,\n  \"unlocked\": true,\n  \"algorithm\": \"ML-KEM-768-Hybrid-SHA3 + X25519 + AES-256-GCM\",\n  \"native_pqcrypto\": false\n}\n\n{\n  \"credentials\": [\n    {\n      \"provider\": \"db_postgresql\",\n      \"name\": \"primary_db\",\n      \"is_active\": true,\n      \"secret_detail\": \"******** (unlock quantum vault to reveal)\"\n    },\n    {\n      \"provider\": \"anthropic\",\n      \"name\": \"anthropic_onboard\",\n      \"is_active\": true,\n      \"secret_detail\": \"******** (unlock quantum vault to reveal)\"\n    }\n  ],\n  \"additional_encrypted_entries\": 5\n}"
+    },
+    {
+      "id": "define-task",
+      "category": "tasks-recipes",
+      "title": "Define Custom Task",
+      "command": "aimiddleware tasks add acoustic.anomaly --modality audio2txt --model ced-small",
+      "summary": "Define semantic task contracts with modality requirements and default routed models directly from the CLI.",
+      "screenshot": "/screenshots/cli-define-task.png",
+      "durationMs": 1422,
+      "exitCode": 0,
+      "output": "{\n  \"status\": \"added\",\n  \"task\": \"acoustic.anomaly\",\n  \"modality\": \"audio2txt\",\n  \"routed_model\": \"ced-small\"\n}\n\n# Verified in task registry:\n{\n  \"name\": \"acoustic.anomaly\",\n  \"type\": \"custom\",\n  \"required_modality\": \"audio2txt\",\n  \"default_modality\": \"audio2txt\",\n  \"modality_overridden\": false,\n  \"feature_engineering\": null,\n  \"description\": \"Real-time MEMS array drone & acoustic anomaly detection\",\n  \"input_schema\": null,\n  \"output_schema\": null,\n  \"routed_model\": \"ced-small\"\n}"
+    },
+    {
+      "id": "hotswap",
+      "category": "tasks-recipes",
+      "title": "0ms Host Hot-Swap",
+      "command": "aimiddleware route swap --task clinical.summarize --host local --model Qwen/Qwen3.6-35B-A3B-NVFP4",
+      "summary": "Atomically rebinds semantic task contracts (`clinical.summarize`, `code.review`, `acoustic.classify`) to a local GPU or cloud host with zero code edits.",
+      "screenshot": "/screenshots/cli-hotswap.png",
+      "durationMs": 1093,
+      "exitCode": 0,
+      "output": "=======================================================\n  \ud83d\udd04 AI MIDDLEWARE \u00b7 MODEL & HOST HOT-SWAP\n=======================================================\n  Stable Task Contract : clinical.summarize\n  Target Host          : LOCAL\n  Inference Engine     : freetoken\n  Routed Model ID      : Qwen/Qwen3.6-35B-A3B-NVFP4\n  Calling Pipelines    : UNCHANGED (Zero code rewrite)\n  Downtime             : 0 ms (Atomic switch)\n======================================================="
+    },
+    {
+      "id": "recipe-flow",
+      "category": "tasks-recipes",
+      "title": "Run Recipe Flow",
+      "command": "aimiddleware recipe run generic_e2e --non-interactive",
+      "summary": "Executes reusable end-to-end multimodal recipes (DataC bucket -> chunking -> DataS telemetry -> Knowledge Graph -> auto-saved Project DAG).",
+      "screenshot": "/screenshots/cli-recipe-flow.png",
+      "durationMs": 7391,
+      "exitCode": 0,
+      "output": "\u2705 Mock instance mock-813916 is now RUNNING at 127.0.0.1 (direct_vpc)\n{\n  \"status\": \"completed\",\n  \"recipe\": \"generic_e2e\",\n  \"models_found\": 9,\n  \"project_id\": \"proj_a3bcd16ab4\",\n  \"project_file\": \"~/ai-middleware\\\\projects\\\\proj_a3bcd16ab4\\\\project.json\",\n  \"task_id\": \"bucket-pipe-1bbee51f\",\n  ...\n}\n\n# NetworkX Pipeline DAG (bucket-pipe-1bbee51f):\n{\n  \"task_id\": \"bucket-pipe-1bbee51f\",\n  \"name\": \"Generic Bucket Intelligence Pipeline\",\n  \"is_dag\": true,\n  \"execution_mode\": \"sequential\",\n  \"topological_order\": [\n    \"Generic Bucket Intelligence Pipeline\"\n  ],\n  \"nodes\": [\n    {\n      \"id\": \"Generic Bucket Intelligence Pipeline\",\n      \"model\": \"TinyLlama/TinyLlama-1.1B-Chat-v1.0\",\n      \"order\": 0\n    }\n  ],\n  \"edges\": [],\n  \"ascii_graph\": \"Pipeline DAG: Generic Bucket Intelligence Pipeline [SEQUENTIAL]\\n  \\u25cf [Generic Bucket Intelligence Pipeline] (1:1 Model: TinyLlama/TinyLlama-1.1B-Chat-v1.0)\"\n}"
+    },
+    {
+      "id": "hub-chat",
+      "category": "mcp-hub",
+      "title": "Skills & Hub Tools",
+      "command": "aimiddleware skills list && aimiddleware mcp tools --server aimiddleware-science-eng",
+      "summary": "API-driven Intelligence Hub parity: browse 83 domain Agentic Skills and connected MCP tools directly from CLI before starting `aimiddleware chat`.",
+      "screenshot": "/screenshots/cli-hub-chat.png",
+      "durationMs": 3469,
+      "exitCode": 0,
+      "output": "Agentic Skills Registry (83/83):\n====================================================================\n  [ready]     vercel/agent-browser \u2014 Agent Browser (browser-automation, featured)\n              Automates browser interactions for web testing, form filling, screenshots, and data extraction.\n  [ready]     anthropic/frontend-design \u2014 Frontend Design (development, featured)\n              Generates distinctive, production-grade frontend interfaces that avoid generic AI aesthetics.\n  [ready]     mattpocock/grill-me \u2014 grill-me (research, communication, project-management)\n              Interview the user relentlessly about a plan or design until reaching shared understanding, resolving each bra\n  [ready]     higgsfield-ai/higgsfield-product-photoshoot \u2014 higgsfield-product-photoshoot (creative, marketing, design)\n              Generate brand-quality product images through Higgsfield product-photoshoot prompt enhancement on GPT Image 2.\n  ... (83 total agentic skills synced with Intelligence Hub)\n\nDiscovered MCP Tools (7):\n========================================================================\n  * aimiddleware-science-eng.evaluate_math_expr(expression, variables)\n    Safely evaluate a mathematical expression with optional scalar variables.\n  * aimiddleware-science-eng.convert_units(value, from_unit, to_unit)\n    Convert engineering, physics, and data units.\n  * aimiddleware-science-eng.solve_linear_system(matrix_a, vector_b)\n    Solve linear system Ax = b with determinant, condition number, and eigenvalues.\n  * aimiddleware-science-eng.signal_fft_analysis(samples, sample_rate_hz, top_k)\n    Perform Hann-windowed real FFT spectral analysis on a 1D telemetry/sensor signal.\n  * aimiddleware-science-eng.orbital_kinematics(altitude_km, central_body)\n    Compute circular orbital velocity, escape velocity, period, and gravity at altitude.\n  * aimiddleware-science-eng.molecular_formula_mass(formula)\n    Compute molar mass (g/mol) and elemental mass percentages for a chemical formula.\n  * aimiddleware-science-eng.descriptive_statistics(values, x_values)\n    Compute descriptive statistics and optional OLS linear regression."
+    },
+    {
+      "id": "mcp-science",
+      "category": "mcp-hub",
+      "title": "Scientific MCP Compute",
+      "command": "aimiddleware mcp call aimiddleware-science-eng orbital_kinematics --args '{\"altitude_km\": 400, \"central_body\": \"earth\"}'",
+      "summary": "Air-gapped Scientific MCP compute executing verified ISS-altitude LEO orbital mechanics directly from Vidur (:8000) without external API keys.",
+      "screenshot": "/screenshots/cli-mcp-science.png",
+      "durationMs": 1703,
+      "exitCode": 0,
+      "output": "{\n  \"result\": {\n    \"central_body\": \"earth\",\n    \"altitude_km\": 400.0,\n    \"orbital_radius_km\": 6771.0,\n    \"circular_velocity_km_s\": 7.6726,\n    \"escape_velocity_km_s\": 10.85069,\n    \"orbital_period_min\": 92.4143,\n    \"specific_orbital_energy_mj_kg\": -29.43439,\n    \"local_gravity_m_s2\": 8.69425\n  }\n}"
+    },
+    {
+      "id": "network-firewall",
+      "category": "setup-security",
+      "title": "Air-Gap & Firewall",
+      "command": "aimiddleware network status",
+      "summary": "Manage `model-download-only` (blocks inbound while allowing Hugging Face & Ollama) vs `air-gapped` lockout synchronized with native OS firewalls.",
+      "screenshot": "/screenshots/cli-network-firewall.png",
+      "durationMs": 703,
+      "exitCode": 0,
+      "output": "{\n  \"network_policy\": {\n    \"mode\": \"model-download-only\",\n    \"blockInboundNonLoopback\": true,\n    \"allowModelDownloads\": true,\n    \"allowedDomains\": [\n      \"huggingface.co\",\n      \"*.huggingface.co\",\n      \"hf.co\",\n      \"*.hf.co\",\n      \"cdn-lfs.huggingface.co\",\n      \"cdn-lfs-us-1.huggingface.co\",\n      \"cdn-lfs-eu-1.huggingface.co\",\n      \"ollama.com\",\n      \"*.ollama.com\",\n      \"registry.ollama.ai\",\n      \"*.ollama.ai\"\n    ],\n    \"customAllowedDomains\": [],\n    \"updatedAt\": null\n  },\n  \"os_firewall\": {\n    \"os\": \"windows\",\n    \"is_admin\": false,\n    \"active_rules\": [],\n    \"os_firewall_enforced\": false\n  }\n}"
+    },
+    {
+      "id": "odoo-crm-ontology",
+      "category": "mcp-hub",
+      "title": "Odoo CRM Ontology",
+      "command": "aimiddleware knowledge from-odoo --domain retail_ecommerce",
+      "summary": "Fetches retail & e-commerce CRM details (partners, leads, SKUs, orders, invoices) via Odoo CRM MCP and builds a TrustGraph ontology.",
+      "screenshot": "/screenshots/cli-odoo-ontology.png",
+      "durationMs": 3564,
+      "exitCode": 0,
+      "output": "{\n  \"provider\": \"odoo-crm\",\n  \"crm_mode\": \"sandbox_retail_ecommerce\",\n  \"counts\": {\n    \"partners\": 3,\n    \"leads\": 2,\n    \"products\": 3,\n    \"sales_orders\": 2,\n    \"invoices\": 2\n  },\n  \"ontology\": {\n    \"ontology_id\": \"ont_279595229d\",\n    \"graph_id\": \"ont_279595229d\",\n    \"engine\": \"trustgraph\",\n    \"namespace\": \"https://trustgraph.ai/ontology/\",\n    \"domain\": \"retail_ecommerce\",\n    \"source_schema\": \"odoo_crm_mcp\",\n    \"model_id\": \"offline-heuristic\",\n    \"generation_mode\": \"deterministic_schema\",\n    \"created_at\": 1796214590.987736,\n    \"classes\": [\n      {\n        \"name\": \"ResPartner\",\n        \"table\": \"res_partner\",\n        \"description\": \"Entity derived from table 'res_partner'\"\n      },\n      {\n        \"name\": \"CrmLead\",\n        \"table\": \"crm_lead\",\n        \"description\": \"Entity derived from table 'crm_lead'\"\n      },\n      {\n        \"name\": \"ProductProduct\",\n        \"table\": \"product_product\",\n        \"description\": \"Entity derived from table 'product_product'\"\n      },\n      {\n        \"name\": \"SaleOrder\",\n        \"table\": \"sale_order\",\n        \"description\": \"Entity derived from table 'sale_order'\"\n      },\n      {\n        \"name\": \"AccountMove\",\n        \"table\": \"account_move\",\n        \"description\": \"Entity derived from table 'account_move'\"\n      }\n    ],\n    \"object_properties\": {\n      \"has_res_partner\": \"AccountMove -> ResPartner\",\n      \"has_sale_order\": \"AccountMove -> SaleOrder\"\n    },\n    \"datatype_properties\": {\n      \"id\": \"AccountMove.id (integer)\",\n      \"name\": \"SaleOrder.name (varchar)\",\n      \"email\": \"ResPartner.email (varchar)\",\n      \"phone\": \"ResPartner.phone (varchar)\",\n      \"customer_rank\": \"ResPartner.customer_rank (integer)\",\n      \"loyalty_tier\": \"ResPartner.loyalty_tier (varchar)\",\n      \"partner_id\": \"AccountMove.partner_id (integer)\",\n      \"stage_name\": \"CrmLead.stage_name (varchar)\",\n      \"expected_revenue\": \"CrmLead.expected_revenue (numeric)\",\n      \"default_code\": \"ProductProduct.default_code (varchar)\",\n      \"category\": \"ProductProduct.category (varchar)\",\n      \"list_price\": \"ProductProduct.list_price (numeric)\",\n      \"channel\": \"SaleOrder.channel (varchar)\",\n      \"amount_total\": \"AccountMove.amount_total (numeric)\",\n      \"state\": \"SaleOrder.state (varchar)\",\n      \"invoice_number\": \"AccountMove.invoice_number (varchar)\",\n      \"sale_order_id\": \"AccountMove.sale_order_id (integer)\",\n      \"invoice_date\": \"AccountMove.invoice_date (date)\",\n      \"payment_state\": \"AccountMove.payment_state (varchar)\"\n    },\n    \"properties\": [\n      {\n        \"name\": \"id\",\n        \"domain\": \"ResPartner\",\n        \"range\": \"integer\"\n      },\n      {\n        \"name\": \"name\",\n        \"domain\": \"ResPartner\",\n        \"range\": \"varchar\"\n      },\n      {\n        \"name\": \"email\",\n        \"domain\": \"ResPartner\",\n        \"range\": \"varchar\"\n      },\n      {\n        \"name\": \"phone\",\n        \"domain\": \"ResPartner\",\n        \"range\": \"varchar\"\n      },\n      {\n        \"name\": \"customer_rank\",\n        \"domain\": \"ResPartner\",\n        \"range\": \"integer\"\n      },\n      {\n        \"name\": \"loyalty_tier\",\n        \"domain\": \"ResPartner\",\n        \"range\": \"varchar\"\n      },\n      {\n        \"name\": \"id\",\n        \"domain\": \"CrmLead\",\n   "
+    },
+    {
+      "id": "odoo-receipt-extract",
+      "category": "tasks-recipes",
+      "title": "Receipt PDF & Email ID",
+      "command": "aimiddleware knowledge extract --ontology-id ont_279595229d --input ./receipts --output-mode both",
+      "summary": "Parses scanned retail invoice PDFs and .eml purchase emails, identifying customers, SKUs, and totals against the Odoo TrustGraph ontology.",
+      "screenshot": "/screenshots/cli-odoo-ontology.png",
+      "durationMs": 4031,
+      "exitCode": 0,
+      "output": "{\n  \"engine\": \"trustgraph\",\n  \"output_mode\": \"both\",\n  \"ontology_id\": \"ont_279595229d\",\n  \"parsed_sources\": [\n    {\n      \"source\": \"C:\\\\Users\\\\LOCALA~1\\\\AppData\\\\Local\\\\Temp\\\\tmpf0blxh2h\\\\order_confirmation_00849.eml\",\n      \"kind\": \"email\"\n    },\n    {\n      \"source\": \"C:\\\\Users\\\\LOCALA~1\\\\AppData\\\\Local\\\\Temp\\\\tmpf0blxh2h\\\\retail_invoice_00842.pdf\",\n      \"kind\": \"pdf\"\n    }\n  ],\n  \"knowledge_graph\": {\n    \"status\": \"built\",\n    \"graph_id\": \"ont_279595229d\",\n    \"name\": \"retail_ecommerce-knowledge-graph\",\n    \"domain\": \"retail_ecommerce\",\n    \"bucket\": \"cli_extract\",\n    \"backend\": \"local_trustgraph_jsonld\",\n    \"node_count\": 7,\n    \"edge_count\": 6,\n    \"ontology_classes\": 5,\n    \"graph_path\": \"C:\\\\Projects\\\\ai-middleware\\\\data\\\\knowledge_graphs\\\\ont_279595229d.jsonld\",\n    \"ontology_path\": null,\n    \"triples_sample\": [\n      {\n        \"subject\": \"CrmLead\",\n        \"predicate\": \"has_res_partner\",\n        \"object\": \"ResPartner\",\n        \"confidence\": 0.95\n      },\n      {\n        \"subject\": \"SaleOrder\",\n        \"predicate\": \"has_res_partner\",\n        \"object\": \"ResPartner\",\n        \"confidence\": 0.95\n      },\n      {\n        \"subject\": \"AccountMove\",\n        \"predicate\": \"has_res_partner\",\n        \"object\": \"ResPartner\",\n        \"confidence\": 0.95\n      },\n      {\n        \"subject\": \"AccountMove\",\n        \"predicate\": \"has_sale_order\",\n        \"object\": \"SaleOrder\",\n        \"confidence\": 0.95\n      },\n      {\n        \"subject\": \"bucket:cli_extract\",\n        \"predicate\": \"containsArtifact\",\n        \"object\": \"chunk_0\",\n        \"confidence\": 1.0\n      },\n      {\n        \"subject\": \"bucket:cli_extract\",\n        \"predicate\": \"containsArtifact\",\n        \"object\": \"chunk_1\",\n        \"confidence\": 1.0\n      }\n    ]\n  },\n  \"structured_json\": {\n    \"engine\": \"trustgraph\",\n    \"ontology_id\": \"ont_279595229d\",\n    \"extraction_mode\": \"deterministic_structured\",\n    \"record_count\": 2,\n    \"records\": [\n      {\n        \"entity_type\": \"ResPartner\",\n        \"attributes\": {\n          \"raw_excerpt\": \"Email Subject: Retail Purchase Receipt INV/2026/00849\\nFrom: orders@urbangear.co\\nTo: mvance@urbangear.co\\nDate: Wed, 02 Dec 2026 10:15:00 +0000\\ninvoice_number: INV/2026/00849\\r\\nname: Marcus Vance\\r\\nemail: mvance@urbangear.co\\r\\ndefault_code: SKU-\",\n          \"name\": \"Marcus Vance\",\n          \"email\": \"mvance@urbangear.co\"\n        },\n        \"relations\": []\n      },\n      {\n        \"entity_type\": \"CrmLead\",\n        \"attributes\": {\n          \"raw_excerpt\": \"NORDIC RETAIL POS RECEIPT\\ninvoice_number: INV/2026/00842\\nname: Elena Rostova\\nemail: elena.rostova@nordicretail.io\\ndefault_code: SKU-HEAD-400\\namount_total: 378.00\\npayment_state: paid\",\n          \"name\": \"Elena Rostova\",\n          \"email\": \"elena.rostova@nordicretail.io\"\n        },\n        \"relations\": []\n      }\n    ]\n  }\n}"
+    }
+  ]
+}

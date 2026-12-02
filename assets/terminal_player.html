@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Terminal Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #0a0e17;
+      color: #d1d5db;
+      font-family: "Cascadia Mono", "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+    .terminal-window {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      background: #0c101b;
+    }
+    .titlebar {
+      height: 36px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #141a29;
+      border-bottom: 1px solid #1f2937;
+      font-size: clamp(11px, 1.1vw, 13px);
+      color: #9ca3af;
+      flex-shrink: 0;
+    }
+    .dots { display: flex; gap: 7px; align-items: center; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+    .scroll-buffer {
+      flex: 1;
+      padding: clamp(12px, 2vw, 22px);
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      font-size: clamp(11.5px, 1.25vw, 14px);
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .scroll-buffer::-webkit-scrollbar { width: 8px; }
+    .scroll-buffer::-webkit-scrollbar-track { background: #0c101b; }
+    .scroll-buffer::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    .entry { margin-bottom: 16px; }
+    .prompt-user { color: #34d399; font-weight: 700; }
+    .prompt-path { color: #60a5fa; font-weight: 700; }
+    .prompt-cmd { color: #f8fafc; font-weight: 600; }
+    .entry-out { color: #cbd5e1; margin: 4px 0 0 0; font-family: inherit; }
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 15px;
+      background: #e2e8f0;
+      vertical-align: text-bottom;
+      margin-left: 2px;
+    }
+    .ansi-bold { font-weight: 700; }
+    .ansi-dim { opacity: 0.7; }
+    .ansi-red { color: #f87171; }
+    .ansi-green { color: #34d399; }
+    .ansi-yellow { color: #fbbf24; }
+    .ansi-blue { color: #60a5fa; }
+    .ansi-magenta { color: #c084fc; }
+    .ansi-cyan { color: #22d3ee; }
+    .ansi-gray { color: #94a3b8; }
+    .caption-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #38bdf8;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+  <div class="terminal-window">
+    <div class="titlebar">
+      <div class="dots">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span id="termTitle" style="margin-left:8px;">Terminal Demo (1280×800)</span>
+      </div>
+      <span id="termStatus">step 1/1</span>
+    </div>
+    <div class="scroll-buffer" id="termBuffer"></div>
+  </div>
+  <div class="caption-toast" id="captionToast"></div>
+  <script>
+    const bufferEl = document.getElementById('termBuffer');
+    const statusEl = document.getElementById('termStatus');
+    const titleEl = document.getElementById('termTitle');
+    const historyEntries = [];
+
+    const ANSI_MAP = {
+      '1': 'ansi-bold',
+      '2': 'ansi-dim',
+      '31': 'ansi-red', '91': 'ansi-red',
+      '32': 'ansi-green', '92': 'ansi-green',
+      '33': 'ansi-yellow', '93': 'ansi-yellow',
+      '34': 'ansi-blue', '94': 'ansi-blue',
+      '35': 'ansi-magenta', '95': 'ansi-magenta',
+      '36': 'ansi-cyan', '96': 'ansi-cyan',
+      '90': 'ansi-gray',
+    };
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function ansiToHtml(text) {
+      const parts = text.split(/(\x1b\[[0-9;]*m)/g);
+      let activeClasses = [];
+      let out = '';
+      for (const part of parts) {
+        const match = part.match(/^\x1b\[([0-9;]*)m$/);
+        if (match) {
+          const codes = (match[1] || '0').split(';');
+          for (const code of codes) {
+            if (code === '0' || code === '') {
+              activeClasses = [];
+            } else if (ANSI_MAP[code] && !activeClasses.includes(ANSI_MAP[code])) {
+              activeClasses.push(ANSI_MAP[code]);
+            }
+          }
+        } else if (part) {
+          const escaped = escapeHtml(part);
+          if (activeClasses.length) {
+            out += `<span class="${activeClasses.join(' ')}">${escaped}</span>`;
+          } else {
+            out += escaped;
+          }
+        }
+      }
+      return out;
+    }
+
+    window.setAppTitle = function (t) {
+      if (t) titleEl.textContent = t;
+    };
+
+    window.startEntry = function (idx, total, title, promptLabel) {
+      statusEl.textContent = `step ${idx + 1}/${total} • ${title}`;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'entry';
+      wrapper.innerHTML =
+        `<div><span class="prompt-user">${escapeHtml(promptLabel || 'dev@app')}</span>:<span class="prompt-path">~/workspace</span>$ <span class="prompt-cmd"></span><span class="cursor"></span></div>` +
+        `<pre class="entry-out"></pre>`;
+      bufferEl.appendChild(wrapper);
+      historyEntries.push(wrapper);
+      if (historyEntries.length > 4) {
+        const old = historyEntries.shift();
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+      }
+      bufferEl.scrollTop = bufferEl.scrollHeight;
+    };
+
+    window.updateCurrentEntry = function (cmdText, outText, showCursor) {
+      const current = historyEntries[historyEntries.length - 1];
+      if (!current) return;
+      current.querySelector('.prompt-cmd').textContent = cmdText;
+      current.querySelector('.entry-out').innerHTML = ansiToHtml(outText);
+      const cur = current.querySelector('.cursor');
+      if (cur) cur.style.display = showCursor ? 'inline-block' : 'none';
+      bufferEl.scrollTop = bufferEl.scrollHeight;
+    };
+
+    window.setCaption = function (text) {
+      const el = document.getElementById('captionToast');
+      if (!el) return;
+      if (text) {
+        el.textContent = text;
+        el.style.display = 'block';
+      } else {
+        el.style.display = 'none';
+      }
+    };
+
+    window.scrollStep = function (topPx) {
+      bufferEl.scrollTo({ top: topPx, behavior: 'smooth' });
+    };
+
+    window.getScrollMetrics = function () {
+      return { scrollHeight: bufferEl.scrollHeight, clientHeight: bufferEl.clientHeight };
+    };
+  </script>
+</body>
+</html>
