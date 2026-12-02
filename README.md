@@ -87,7 +87,7 @@ node scripts/record_demo.mjs --mode browser --url http://localhost:5173 --steps 
 
 Included in [`demos/aimiddleware-io/`](./demos/aimiddleware-io/) is a complete 15-scene terminal recording generated with this workflow:
 - **Full 15-Scene Terminal Demo Video**: [`demos/aimiddleware-io/aimiddleware-cli-demo.webm`](./demos/aimiddleware-io/aimiddleware-cli-demo.webm)
-- [![Watch the demo](./demos/aimiddleware-io/aimiddleware-cli-demo.webm)](https://github.com)
+- [![Watch the demo](./demos/aimiddleware-io/cli-cloud-templates.png)](https://github.com/skhy-ai/demo-video-creator/blob/master/demos/aimiddleware-io/aimiddleware-cli.webm)
 
 - **Scene Manifest**: [`demos/aimiddleware-io/scenes.json`](./demos/aimiddleware-io/scenes.json)
 - **Highlights**:
