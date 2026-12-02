@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $FilesToCopy = @("SKILL.md", "README.md", "LICENSE", "package.json")
-$DirsToCopy = @("scripts", "assets", "templates")
+$DirsToCopy = @("scripts", "assets", "templates", "skills")
 
 $Targets = @(
     "$HOME\.agents\skills\demo-video-creator",
@@ -22,5 +22,5 @@ foreach ($Target in $Targets) {
         $srcDir = Join-Path $RepoRoot $d
         if (Test-Path $srcDir) { Copy-Item -Recurse -Force $srcDir (Join-Path $Target $d) }
     }
-    Write-Host "[OK] Installed lean skill to $Target"
+    Write-Host "[OK] Installed self-contained skill (with bundled skills) to $Target"
 }

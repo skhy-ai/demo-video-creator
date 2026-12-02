@@ -28,6 +28,10 @@
   Generate videos tailored for any screen: `desktop-hd` (`1920×1080`), `desktop-compact` (`1280×800`), `square` (`1080×1080`), `mobile-portrait` (`720×1280`), or custom `WIDTHxHEIGHT`.
 - **🎥 6 Recording Modes + Captions & Chapters (`scripts/record_demo.mjs`)**
   Supports `--mode terminal`, `--mode browser`, `--mode both`, `--mode slides`, `--mode spec`, and `--mode electron`, plus floating `--captions`, `.chapters.vtt` / `.chapters.txt`, and `--export-mp4` / `--export-gif`.
+- **🧪 Live DOM Analysis, Permissions & Error Reporting (`scripts/analyze_dom.mjs` & `--dom-report`)**
+  Inspects live inputs, selects, buttons, and routes before recording, grants browser permissions automatically (`--permissions`, fake media streams, auto-accepted dialogs), flags ambiguous flows for user confirmation, supports `fill`/`select`/`check`/`press`/`waitForText` form interactions, and logs any `console.error`, `pageerror`, HTTP `>=400`, selector, or overflow issues into `.dom_report.json` + `.dom_report.md`.
+- **🏷️ Bottom-Right `aimiddleware.io/tools` Watermark & Parallel Skill Agents**
+  Overlays `aimiddleware.io/tools` in the bottom-right corner of every generated video (`--watermark-text` to customize, `--no-watermark` to disable) and orchestrates parallel sub-agents across the bundled skills in `./skills/`.
 - **⚙️ GitHub Actions Automation (`templates/update-demo.yml`)**
   Drop-in CI workflow to auto-refresh demo videos and `.vtt` chapters on push.
 - **🧩 Cross-IDE Ready**
@@ -96,6 +100,17 @@ Included in [`demos/aimiddleware-io/`](./demos/aimiddleware-io/) is a complete 1
 
 ---
 
+## 📦 Bundled Companion Skills (Zero External Skill Dependencies)
+
+All companion skills triggered during code, document, and DOM error analysis are packaged directly inside [`skills/`](./skills/) so no external skill installation is required:
+- [`browser-testing-with-devtools`](./skills/browser-testing-with-devtools/SKILL.md) — Live Chrome DevTools DOM/network inspection
+- [`debugging-and-error-recovery`](./skills/debugging-and-error-recovery/SKILL.md) — Root-cause debugging for DOM/runtime errors
+- [`frontend-ui-engineering`](./skills/frontend-ui-engineering/SKILL.md) — Accessibility, unlabeled inputs, and responsive layout fixes
+- [`performance-optimization`](./skills/performance-optimization/SKILL.md) — Core Web Vitals & route load optimization
+- [`test-driven-development`](./skills/test-driven-development/SKILL.md) — Adding Playwright E2E coverage when missing
+
+---
+
 ## 📂 Repository Structure
 
 ```text
@@ -106,14 +121,20 @@ demo-video-creator/
 ├── package.json              # Playwright dependency & npm scripts
 ├── install.ps1 / install.sh  # Cross-IDE skill installers
 ├── assets/
-│   └── terminal_player.html  # Scrollable 1280x800 terminal application renderer
+│   ├── terminal_player.html  # Responsive ANSI scrolling terminal renderer
+│   └── slide_player.html     # Responsive product slide deck renderer
 ├── scripts/
-│   ├── scan_repo.py          # Local & GitHub repo scanner
-│   ├── capture_cli_logs.py   # Real CLI stdout/timing capturer
-│   └── record_demo.mjs       # Generalized terminal & browser Playwright recorder
-├── demos/aimiddleware-io/    # Recorded aimiddleware.io demo video, scenes & screenshots
-├── docs/decisions/           # Architecture Decision Records (ADR-001)
-└── tasks/                    # Implementation plan & task breakdown
+│   ├── scan_repo.py          # Universal repo scanner (Python/Node/Go/Rust/JVM/OpenAPI)
+│   ├── analyze_dom.mjs       # Live DOM analyzer & ambiguity detector
+│   ├── prepare_slides.py     # .pptx / .pdf / .md / image slide preparer
+│   ├── capture_cli_logs.py   # Real CLI stdout/stdin/redaction capturer
+│   ├── api_smoke_scenes.py   # OpenAPI -> curl & Swagger demo generator
+│   └── record_demo.mjs       # 6-mode Playwright recorder + DOM error reporter
+├── skills/                   # Self-contained bundled companion skills
+├── templates/                # Reusable GitHub Actions workflow (update-demo.yml)
+├── demos/aimiddleware-io/    # Recorded aimiddleware.io demo videos, scenes & screenshots
+├── docs/decisions/           # Architecture Decision Records
+└── tasks/                    # Implementation plans & task breakdowns
 ```
 
 ---

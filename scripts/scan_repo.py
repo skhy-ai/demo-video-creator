@@ -85,6 +85,27 @@ def _extract_playwright_steps(spec_path: Path, rel_path: str) -> List[Dict[str, 
     return steps
 
 
+def _extract_routes_and_forms(root: Path) -> Dict[str, Any]:
+    """Extracts React/Next/Vue route paths and form field hints from source files."""
+    routes: set[str] = set()
+    form_hints: List[str] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in IGNORE_DIRS]
+        for fname in filenames:
+            if not fname.endswith((".tsx", ".ts", ".jsx", ".js", ".vue", ".html")):
+                continue
+            fpath = Path(dirpath) / fname
+            text = fpath.read_text(encoding="utf-8", errors="ignore")
+            for m in re.finditer(r"<Route[^>]+path\s*=\s*['\"]([^'\"]+)['\"]", text):
+                routes.add(m.group(1))
+            for m in re.finditer(r"placeholder\s*=\s*['\"]([^'\"]{2,40})['\"]", text):
+                if m.group(1) not in form_hints:
+                    form_hints.append(m.group(1))
+            if len(routes) >= 25 and len(form_hints) >= 20:
+                break
+    return {"discovered_routes": sorted(routes), "form_field_hints": form_hints[:20]}
+
+
 def _draft_browser_steps(
     extracted: List[Dict[str, str]],
     base_url: Optional[str],
@@ -277,6 +298,8 @@ def scan_repo(root: Path, target_label: str) -> Dict[str, Any]:
         openapi_specs=openapi_specs,
     )
 
+    code_hints = _extract_routes_and_forms(root)
+
     return {
         "target": target_label,
         "local_root": str(root),
@@ -284,6 +307,8 @@ def scan_repo(root: Path, target_label: str) -> Dict[str, Any]:
         "ecosystems": sorted(ecosystems),
         "frameworks": sorted(frameworks),
         "detected_web_port": detected_port,
+        "discovered_routes": code_hints["discovered_routes"],
+        "form_field_hints": code_hints["form_field_hints"],
         "sub_apps": sub_apps,
         "directory_tree": list_tree(root, max_depth=2),
         "docs": sorted(docs),

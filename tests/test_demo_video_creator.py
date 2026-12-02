@@ -220,3 +220,131 @@ def test_prepare_slides_pptx_md_and_mobile_screen_preset(tmp_path):
     assert mobile_video.exists() and mobile_video.stat().st_size > 1000
     assert (shots / "slide-1.png").exists()
     assert (shots / "s1.png").exists()
+
+
+def test_analyze_dom_form_filling_and_dom_error_report(tmp_path):
+    web_dir = tmp_path / "form_app"
+    web_dir.mkdir()
+    (web_dir / "index.html").write_text(
+        """
+        <html><body>
+          <form>
+            <input id="email" name="email" type="email" placeholder="Email" />
+            <select id="plan" name="plan"><option value="pro">Pro</option><option value="team">Team</option></select>
+            <input id="agree" name="agree" type="checkbox" />
+            <button id="submitBtn" type="button" onclick="document.body.dataset.submitted='1'; console.error('Intentional test DOM error');">Submit</button>
+          </form>
+        </body></html>
+        """,
+        encoding="utf-8",
+    )
+
+    dom_json = tmp_path / "dom_analysis.json"
+    r_dom = subprocess.run(
+        [
+            "node",
+            str(SCRIPTS_DIR / "analyze_dom.mjs"),
+            "--start-cmd", f'"{sys.executable}" -m http.server 18925 --directory "{web_dir}"',
+            "--url", "http://127.0.0.1:18925",
+            "--output", str(dom_json),
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert r_dom.returncode == 0, r_dom.stderr
+    analysis = json.loads(dom_json.read_text(encoding="utf-8"))
+    assert len(analysis["interactive"]["inputs"]) == 3
+    assert len(analysis["suggestedSteps"]) >= 3
+
+    steps_json = tmp_path / "form_steps.json"
+    steps_json.write_text(
+        json.dumps([
+            {"action": "fill", "selector": "#email", "value": "alice@aimiddleware.io", "waitMs": 200},
+            {"action": "select", "selector": "#plan", "value": "team", "waitMs": 200},
+            {"action": "check", "selector": "#agree", "waitMs": 200},
+            {"action": "click", "selector": "#submitBtn", "waitMs": 300},
+            {"action": "click", "selector": "#non-existent-btn", "timeoutMs": 400, "waitMs": 100},
+        ]),
+        encoding="utf-8",
+    )
+    out_video = tmp_path / "out" / "form_demo.webm"
+    dom_report = tmp_path / "out" / "dom_report.json"
+    r_rec = subprocess.run(
+        [
+            "node",
+            str(SCRIPTS_DIR / "record_demo.mjs"),
+            "--mode", "browser",
+            "--start-cmd", f'"{sys.executable}" -m http.server 18926 --directory "{web_dir}"',
+            "--url", "http://127.0.0.1:18926",
+            "--steps", str(steps_json),
+            "--dom-report", str(dom_report),
+            "--out-video", str(out_video),
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert r_rec.returncode == 0, r_rec.stderr
+    assert out_video.exists() and out_video.stat().st_size > 1000
+    rep = json.loads(dom_report.read_text(encoding="utf-8"))
+    assert rep["totalErrors"] >= 2
+    assert any("Intentional test DOM error" in e["text"] for e in rep["consoleErrors"])
+    assert len(rep["stepErrors"]) == 1
+    assert (tmp_path / "out" / "dom_report.md").exists()
+
+
+def test_watermark_text_and_browser_permissions_and_dialogs(tmp_path):
+    assert not (REPO_ROOT / "assets" / "test-and-demo-icon.png").exists()
+
+    web_dir = tmp_path / "perm_app"
+    web_dir.mkdir()
+    (web_dir / "index.html").write_text(
+        """
+        <html><body>
+          <button id="permBtn" type="button" onclick="
+            if (confirm('Allow demo action?')) {
+              navigator.permissions.query({name:'notifications'}).then(r => {
+                document.getElementById('status').textContent = 'perm:' + r.state;
+              });
+            }
+          ">Check Permission</button>
+          <div id="status">pending</div>
+        </body></html>
+        """,
+        encoding="utf-8",
+    )
+
+    steps_json = tmp_path / "perm_steps.json"
+    steps_json.write_text(
+        json.dumps([
+            {"action": "click", "selector": "#permBtn", "waitMs": 400},
+            {"action": "waitForText", "value": "aimiddleware.io/tools", "timeoutMs": 3000, "waitMs": 100},
+            {"action": "waitForText", "value": "perm:granted", "timeoutMs": 3000, "waitMs": 200, "screenshotName": "perm_ok.png"},
+        ]),
+        encoding="utf-8",
+    )
+    out_video = tmp_path / "out" / "perm_demo.webm"
+    dom_report = tmp_path / "out" / "perm_dom.json"
+    shots = tmp_path / "shots_perm"
+    r_rec = subprocess.run(
+        [
+            "node",
+            str(SCRIPTS_DIR / "record_demo.mjs"),
+            "--mode", "browser",
+            "--start-cmd", f'"{sys.executable}" -m http.server 18927 --directory "{web_dir}"',
+            "--url", "http://127.0.0.1:18927",
+            "--steps", str(steps_json),
+            "--dom-report", str(dom_report),
+            "--screenshots-dir", str(shots),
+            "--out-video", str(out_video),
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert r_rec.returncode == 0, r_rec.stderr
+    assert out_video.exists() and out_video.stat().st_size > 1000
+    assert (shots / "perm_ok.png").exists()
+    rep = json.loads(dom_report.read_text(encoding="utf-8"))
+    assert rep["totalErrors"] == 0

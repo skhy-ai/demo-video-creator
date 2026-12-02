@@ -30,6 +30,15 @@ function parseViewport(spec) {
   return { width: Number(m[1]), height: Number(m[2]) };
 }
 
+const DEFAULT_PERMISSIONS = [
+  'geolocation',
+  'notifications',
+  'clipboard-read',
+  'clipboard-write',
+  'camera',
+  'microphone',
+];
+
 function parseArgs(argv) {
   const args = {
     mode: 'terminal',
@@ -40,6 +49,10 @@ function parseArgs(argv) {
     exportMp4: false,
     exportGif: false,
     captions: false,
+    strictDom: false,
+    watermark: true,
+    watermarkText: 'aimiddleware.io/tools',
+    permissions: DEFAULT_PERMISSIONS,
     slidePlacement: 'intro',
     viewport: { width: 1280, height: 800 },
   };
@@ -47,13 +60,15 @@ function parseArgs(argv) {
     const k = argv[i];
     if (k === '--help' || k === '-h') {
       console.log(
-        'Usage: node scripts/record_demo.mjs --mode terminal|browser|both|slides|spec|electron [--screen desktop-hd|desktop-compact|square|mobile-portrait] [--viewport 1280x800] [--slides slides.json] [--slide-placement intro|outro|only] [--scenes scenes.json] [--url http://localhost:5173] [--steps steps.json] [--spec test.spec.ts] [--electron-entry main.js] [--start-cmd "npm run dev"] [--captions] [--scroll-pause-ms 3000] [--export-mp4] [--export-gif] --out-video demo.webm'
+        'Usage: node scripts/record_demo.mjs --mode terminal|browser|both|slides|spec|electron [--screen desktop-hd|desktop-compact|square|mobile-portrait] [--viewport 1280x800] [--slides slides.json] [--slide-placement intro|outro|only] [--scenes scenes.json] [--url http://localhost:5173] [--steps steps.json] [--dom-report dom_report.json] [--strict-dom] [--permissions list|none] [--icon path.png] [--no-watermark] [--spec test.spec.ts] [--electron-entry main.js] [--start-cmd "npm run dev"] [--captions] [--scroll-pause-ms 3000] [--export-mp4] [--export-gif] --out-video demo.webm'
       );
       process.exit(0);
     }
     if (k === '--export-mp4') { args.exportMp4 = true; continue; }
     if (k === '--export-gif') { args.exportGif = true; continue; }
     if (k === '--captions') { args.captions = true; continue; }
+    if (k === '--strict-dom') { args.strictDom = true; continue; }
+    if (k === '--no-watermark') { args.watermark = false; continue; }
     const v = argv[i + 1];
     if (k === '--mode') { args.mode = v; i++; }
     else if (k === '--scenes') { args.scenes = v; i++; }
@@ -63,6 +78,12 @@ function parseArgs(argv) {
     else if (k === '--viewport') { const vp = parseViewport(v); if (vp) args.viewport = vp; i++; }
     else if (k === '--url') { args.url = v; i++; }
     else if (k === '--steps') { args.steps = v; i++; }
+    else if (k === '--dom-report') { args.domReport = v; i++; }
+    else if (k === '--watermark-text') { args.watermarkText = v; i++; }
+    else if (k === '--permissions') {
+      args.permissions = v === 'none' ? [] : String(v).split(',').map((s) => s.trim()).filter(Boolean);
+      i++;
+    }
     else if (k === '--spec') { args.spec = v; i++; }
     else if (k === '--electron-entry') { args.electronEntry = v; i++; }
     else if (k === '--start-cmd') { args.startCmd = v; i++; }
@@ -112,16 +133,45 @@ function findCachedChromiumExecutable() {
 }
 
 async function launchBrowser() {
+  const launchArgs = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
   try {
-    return await chromium.launch({ headless: true });
+    return await chromium.launch({ headless: true, args: launchArgs });
   } catch (err) {
     const cached = findCachedChromiumExecutable();
-    if (cached) return await chromium.launch({ headless: true, executablePath: cached });
+    if (cached) return await chromium.launch({ headless: true, executablePath: cached, args: launchArgs });
     for (const ch of ['chrome', 'msedge']) {
-      try { return await chromium.launch({ headless: true, channel: ch }); } catch {}
+      try { return await chromium.launch({ headless: true, channel: ch, args: launchArgs }); } catch {}
     }
     throw err;
   }
+}
+
+async function applyWatermark(page, text) {
+  if (!text) return;
+  try {
+    await page.evaluate((label) => {
+      if (document.getElementById('__demo_watermark_text')) return;
+      const el = document.createElement('div');
+      el.id = '__demo_watermark_text';
+      el.textContent = label;
+      el.style.cssText = [
+        'position:fixed',
+        'right:18px',
+        'bottom:18px',
+        'padding:6px 12px',
+        'border-radius:8px',
+        'background:rgba(11,16,27,0.82)',
+        'border:1px solid rgba(56,189,248,0.45)',
+        'color:#e2e8f0',
+        'font:600 13px "Inter","Segoe UI",system-ui,sans-serif',
+        'letter-spacing:0.02em',
+        'box-shadow:0 4px 14px rgba(0,0,0,0.4)',
+        'pointer-events:none',
+        'z-index:2147483645',
+      ].join(';');
+      document.body.appendChild(el);
+    }, text);
+  } catch {}
 }
 
 async function waitForUrl(url, timeoutMs) {
@@ -323,7 +373,52 @@ async function runTerminalMode(page, args, chapters, t0) {
   }
 }
 
-async function runBrowserSteps(page, args, chapters, t0) {
+function writeDomReport(reportPath, domErrors) {
+  if (!reportPath) return;
+  const abs = path.resolve(reportPath);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  const totalErrors =
+    domErrors.consoleErrors.length +
+    domErrors.pageErrors.length +
+    domErrors.networkErrors.length +
+    domErrors.stepErrors.length +
+    domErrors.layoutIssues.length;
+
+  const payload = {
+    generatedAt: new Date().toISOString(),
+    totalErrors,
+    ...domErrors,
+  };
+  fs.writeFileSync(abs, JSON.stringify(payload, null, 2), 'utf-8');
+
+  const mdPath = abs.replace(/\.json$/i, '.md');
+  const mdLines = [
+    '# DOM & Runtime Error Report',
+    '',
+    `- **Total Issues**: ${totalErrors}`,
+    `- **Console Errors**: ${domErrors.consoleErrors.length}`,
+    `- **Uncaught Page Errors**: ${domErrors.pageErrors.length}`,
+    `- **HTTP >= 400 Network Errors**: ${domErrors.networkErrors.length}`,
+    `- **Step / Selector Errors**: ${domErrors.stepErrors.length}`,
+    `- **Layout / Overflow Issues**: ${domErrors.layoutIssues.length}`,
+    '',
+  ];
+  if (totalErrors > 0) {
+    mdLines.push('## Details');
+    for (const c of domErrors.consoleErrors) mdLines.push(`- [console.error] (${c.url}) ${c.text}`);
+    for (const p of domErrors.pageErrors) mdLines.push(`- [pageerror] (${p.url}) ${p.error}`);
+    for (const n of domErrors.networkErrors) mdLines.push(`- [http ${n.status}] ${n.url}`);
+    for (const s of domErrors.stepErrors) mdLines.push(`- [step ${s.stepIndex} ${s.action}] ${s.selector || ''} — ${s.error}`);
+    for (const l of domErrors.layoutIssues) mdLines.push(`- [layout] ${l.url}: ${l.issue}`);
+  } else {
+    mdLines.push('No DOM, console, or network errors detected.');
+  }
+  fs.writeFileSync(mdPath, mdLines.join('\n') + '\n', 'utf-8');
+  console.log(`DOM report written to: ${abs} (totalErrors=${totalErrors})`);
+  return totalErrors;
+}
+
+async function runBrowserSteps(page, args, chapters, t0, domErrors) {
   const steps = args.steps ? JSON.parse(fs.readFileSync(args.steps, 'utf-8')) : [];
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
@@ -331,22 +426,64 @@ async function runBrowserSteps(page, args, chapters, t0) {
     const label = step.caption || `${step.action} ${step.selector || step.url || ''}`.trim();
     if (args.captions) await showBrowserCaption(page, label);
 
-    if (step.action === 'click' && step.selector) {
-      const loc = page.locator(step.selector).first();
-      await loc.scrollIntoViewIfNeeded();
-      await highlightElement(page, loc);
-      await loc.click();
-    } else if (step.action === 'fill' && step.selector) {
-      const loc = page.locator(step.selector).first();
-      await loc.scrollIntoViewIfNeeded();
-      await highlightElement(page, loc);
-      await loc.fill(step.value || '');
-    } else if (step.action === 'scroll') {
-      await page.waitForTimeout(args.scrollPauseMs);
-      await page.evaluate((y) => window.scrollBy({ top: y, behavior: 'smooth' }), step.y || 500);
-    } else if (step.action === 'goto' && step.url) {
-      await page.goto(step.url, { waitUntil: 'networkidle' });
+    try {
+      if (step.action === 'click' && step.selector) {
+        const loc = page.locator(step.selector).first();
+        await loc.waitFor({ state: 'visible', timeout: step.timeoutMs || 6000 });
+        await loc.scrollIntoViewIfNeeded();
+        await highlightElement(page, loc);
+        await loc.click();
+      } else if (step.action === 'fill' && step.selector) {
+        const loc = page.locator(step.selector).first();
+        await loc.waitFor({ state: 'visible', timeout: step.timeoutMs || 6000 });
+        await loc.scrollIntoViewIfNeeded();
+        await highlightElement(page, loc);
+        await loc.fill(step.value || '');
+      } else if (step.action === 'select' && step.selector) {
+        const loc = page.locator(step.selector).first();
+        await loc.waitFor({ state: 'visible', timeout: step.timeoutMs || 6000 });
+        await highlightElement(page, loc);
+        await loc.selectOption(step.value || '');
+      } else if (step.action === 'check' && step.selector) {
+        const loc = page.locator(step.selector).first();
+        await highlightElement(page, loc);
+        await loc.check();
+      } else if (step.action === 'uncheck' && step.selector) {
+        const loc = page.locator(step.selector).first();
+        await highlightElement(page, loc);
+        await loc.uncheck();
+      } else if (step.action === 'press' && step.selector) {
+        const loc = page.locator(step.selector).first();
+        await highlightElement(page, loc);
+        await loc.press(step.value || 'Enter');
+      } else if (step.action === 'hover' && step.selector) {
+        const loc = page.locator(step.selector).first();
+        await highlightElement(page, loc);
+        await loc.hover();
+      } else if (step.action === 'waitForSelector' && step.selector) {
+        await page.locator(step.selector).first().waitFor({ state: 'visible', timeout: step.timeoutMs || 8000 });
+      } else if (step.action === 'waitForText' && step.value) {
+        await page.getByText(step.value).first().waitFor({ state: 'visible', timeout: step.timeoutMs || 8000 });
+      } else if (step.action === 'scroll') {
+        await page.waitForTimeout(args.scrollPauseMs);
+        await page.evaluate((y) => window.scrollBy({ top: y, behavior: 'smooth' }), step.y || 500);
+      } else if (step.action === 'goto' && step.url) {
+        await page.goto(step.url, { waitUntil: 'networkidle' });
+      }
+
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+      if (overflow) {
+        domErrors.layoutIssues.push({ url: page.url(), issue: 'Horizontal overflow detected' });
+      }
+    } catch (err) {
+      domErrors.stepErrors.push({
+        stepIndex: i,
+        action: step.action,
+        selector: step.selector || step.url || '',
+        error: String(err.message || err),
+      });
     }
+
     await page.waitForTimeout(step.waitMs || 1400);
     chapters.push({ startMs, endMs: Date.now() - t0, label });
     if (args.screenshotsDir && step.screenshotName) {
@@ -356,14 +493,14 @@ async function runBrowserSteps(page, args, chapters, t0) {
   }
 }
 
-async function runBrowserMode(page, args, chapters, t0) {
+async function runBrowserMode(page, args, chapters, t0, domErrors) {
   if (!args.url) {
     console.error('Error: --url is required in browser or both mode.');
     process.exit(1);
   }
   await page.goto(args.url, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1000);
-  await runBrowserSteps(page, args, chapters, t0);
+  await runBrowserSteps(page, args, chapters, t0, domErrors);
 }
 
 function runSpecMode(args, outAbs) {
@@ -452,7 +589,8 @@ async function main() {
         recordVideo: { dir: videoDir, size: { width: 1280, height: 800 } },
       });
       const page = await electronApp.firstWindow();
-      await runBrowserSteps(page, args, chapters, t0);
+      const eDomErrors = { consoleErrors: [], pageErrors: [], networkErrors: [], stepErrors: [], layoutIssues: [] };
+      await runBrowserSteps(page, args, chapters, t0, eDomErrors);
       const video = page.video();
       await electronApp.close();
       if (video) {
@@ -469,9 +607,33 @@ async function main() {
     const browser = await launchBrowser();
     const context = await browser.newContext({
       viewport: args.viewport,
+      permissions: args.permissions,
       recordVideo: { dir: videoDir, size: args.viewport },
     });
+    if (args.permissions.length > 0) {
+      await context.grantPermissions(args.permissions).catch(() => {});
+    }
     const page = await context.newPage();
+    page.on('dialog', (dialog) => dialog.accept().catch(() => {}));
+
+    if (args.watermark && args.watermarkText) {
+      page.on('load', () => { applyWatermark(page, args.watermarkText).catch(() => {}); });
+    }
+
+    const domErrors = {
+      consoleErrors: [],
+      pageErrors: [],
+      networkErrors: [],
+      stepErrors: [],
+      layoutIssues: [],
+    };
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') domErrors.consoleErrors.push({ url: page.url(), text: msg.text() });
+    });
+    page.on('pageerror', (err) => domErrors.pageErrors.push({ url: page.url(), error: String(err) }));
+    page.on('response', (resp) => {
+      if (resp.status() >= 400) domErrors.networkErrors.push({ url: resp.url(), status: resp.status() });
+    });
 
     if (args.slides && (args.slidePlacement === 'intro' || args.mode === 'slides' || args.slidePlacement === 'only')) {
       await runSlidesMode(page, args, chapters, t0);
@@ -479,10 +641,10 @@ async function main() {
 
     if (args.mode !== 'slides' && args.slidePlacement !== 'only') {
       if (args.mode === 'browser') {
-        await runBrowserMode(page, args, chapters, t0);
+        await runBrowserMode(page, args, chapters, t0, domErrors);
       } else if (args.mode === 'both') {
         await runTerminalMode(page, args, chapters, t0);
-        await runBrowserMode(page, args, chapters, t0);
+        await runBrowserMode(page, args, chapters, t0, domErrors);
       } else {
         await runTerminalMode(page, args, chapters, t0);
       }
@@ -496,6 +658,9 @@ async function main() {
     await context.close();
     await browser.close();
 
+    const reportPath = args.domReport || (args.mode === 'browser' || args.mode === 'both' ? outAbs.replace(/\.webm$/i, '.dom_report.json') : null);
+    const totalDomErrors = writeDomReport(reportPath, domErrors) || 0;
+
     if (video) {
       const tmpPath = await video.path();
       if (fs.existsSync(outAbs)) fs.unlinkSync(outAbs);
@@ -503,6 +668,11 @@ async function main() {
       writeChapters(outAbs, chapters);
       console.log(`Saved demo video to: ${outAbs} (${fs.statSync(outAbs).size} bytes)`);
       maybeExportFfmpeg(outAbs, args);
+    }
+
+    if (args.strictDom && totalDomErrors > 0) {
+      console.error(`Strict DOM check failed: ${totalDomErrors} DOM/runtime error(s) detected.`);
+      process.exit(2);
     }
   } finally {
     stopServer(serverProc);

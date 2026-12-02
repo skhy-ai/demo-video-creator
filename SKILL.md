@@ -63,19 +63,37 @@ Read `./demo-out/scan_report.json` to inspect:
 - `web_scripts`: `package.json` `dev`/`preview` scripts
 - `playwright_specs`: existing `*.spec.ts` / `*.spec.js` files
 
-### Step 2: Confirm Scenes & Playwright Steps (Interactive Gate)
-Before recording anything, present the scan findings to the user and confirm:
-1. **Recording mode**: `terminal` (CLI), `browser` (Web), or `both`.
-2. **Scene list & order**: Proposed commands (for CLI) or routes/selectors/actions (for Web).
-3. **Scroll pause & pacing**: Default `3000ms` pause before each scroll step on long terminal outputs.
-4. **Additional Playwright scripts/steps**: Ask if they want to reuse an existing Playwright spec or add custom `click` / `fill` / `wait` / `scroll` / `screenshot` steps in `browser_steps.json`.
+### Step 2: Live DOM Analysis (Web / Hybrid Apps)
+Before finalizing Playwright steps for a web app, run live DOM analysis to discover fillable inputs, dropdowns, buttons, links, and initial runtime errors:
+```bash
+node scripts/analyze_dom.mjs --url http://localhost:5173 --start-cmd "npm run dev -- --port 5173" --output ./demo-out/dom_analysis.json
+```
 
-### Step 3: Capture Real Logs (CLI) or Prepare App Server (Web)
-- For CLI scenes, run `scripts/capture_cli_logs.py` so the video renders **authentic** command outputs and timings.
-- For Web scenes, ensure the dev/preview server is running on `--url`.
+### Step 3: Confirm Scenes, Form Values & Ambiguities (Interactive Gate)
+Before recording anything, present the scan + DOM analysis findings to the user and **ask for clarification** whenever:
+- `ambiguities` contains `auth_gate_detected` (confirm guest login vs. test credentials).
+- `ambiguities` contains `unlabeled_inputs` or `multiple_actions` (confirm which form fields to fill, what realistic sample values to enter, and which primary user flow to record).
+- `discovered_routes` spans multiple pages (confirm which routes/tabs to include).
 
-### Step 4: Record Video & Screenshots
-Run `scripts/record_demo.mjs` in `--mode terminal` or `--mode browser` (or both).
+Confirm:
+1. **Recording mode**: `terminal`, `browser`, `both`, `slides`, `spec`, or `electron`.
+2. **Screen preset**: `desktop-hd`, `desktop-compact`, `square`, `mobile-portrait`, or custom `WxH`.
+3. **Interactive Playwright steps**: Supports `goto`, `click`, `fill`, `select`, `check`, `uncheck`, `press`, `hover`, `waitForSelector`, `waitForText`, and `scroll`.
+4. **Scroll pause & captions**: Default `3000ms` pause before each scroll step, plus `--captions`.
 
-### Step 5: Verify & Deliver Artifacts
-Confirm the `.webm` file size is non-zero, check generated PNG screenshots, and provide clickable links to all output files.
+### Step 4: Capture Real Logs & Record Video + DOM Report
+- For CLI scenes, run `scripts/capture_cli_logs.py`.
+- Run `scripts/record_demo.mjs` (automatically writes `<video>.dom_report.json` and `<video>.dom_report.md` in `browser` or `both` mode; pass `--strict-dom` to fail on any DOM/console/network error).
+
+### Step 5: Parallel Sub-Agent Orchestration & Companion Skill Dispatch
+`demo-video-creator` can spawn parallel sub-agents with individual bundled skills in `./skills/` to accelerate creation and remediate issues simultaneously:
+- **Agent A (CLI Stream)**: Runs `capture_cli_logs.py` + `prepare_slides.py` for terminal & slide scenes.
+- **Agent B (Live DOM & Browser)**: Runs `analyze_dom.mjs` + `record_demo.mjs` with automatic browser permissions (`--permissions`) and the bottom-right `aimiddleware.io/tools` text watermark.
+- **Agent C (Issue Diagnosis / Polish)**: Triggered in parallel when code, docs, or `.dom_report.json` surface issues:
+
+| Finding from Code / Docs / DOM Report | Bundled Skill to Trigger (Zero External Deps) |
+|---|---|
+| `consoleErrors`, `pageErrors`, `networkErrors` (>=400), or `stepErrors` > 0 | [`debugging-and-error-recovery`](./skills/debugging-and-error-recovery/SKILL.md) or [`browser-testing-with-devtools`](./skills/browser-testing-with-devtools/SKILL.md) |
+| Unlabeled inputs, `horizontalOverflow: true`, or layout/accessibility gaps | [`frontend-ui-engineering`](./skills/frontend-ui-engineering/SKILL.md) |
+| Slow route loads or heavy bundle/rendering bottlenecks | [`performance-optimization`](./skills/performance-optimization/SKILL.md) |
+| Zero `playwright_specs` found in a web repository | [`test-driven-development`](./skills/test-driven-development/SKILL.md) |
